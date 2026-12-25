@@ -2,7 +2,6 @@
 @media (prefers-color-scheme:dark){:root{--bg:#14101f;--ink:#efebfa;--soft:#b3a9cf;--line:#3a3155;--card:#1d172d;--main:#c3adff;--on:#1a1230;--mark:#5b4700;--err:#ff9db3}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:1.05rem/1.6 Georgia,"Times New Roman",serif}
-.notice{margin:0;padding:.6rem 1rem;background:var(--mark);text-align:center;font-size:.95rem}
 header,main,footer{max-width:44rem;margin:0 auto;padding:0 1.1rem}
 .brand{margin:2rem 0 0;color:var(--soft);font-style:italic}
 h1{font-size:clamp(2rem,8vw,3.2rem);line-height:1.1;margin:.4rem 0 1rem}
