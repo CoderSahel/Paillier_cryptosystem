@@ -1,0 +1,11 @@
+*.class
+build/
+output/
+/crypto
+/pro
+/new.png
+__pycache__/
+.venv/
+.DS_Store
+.idea/
+.vscode/

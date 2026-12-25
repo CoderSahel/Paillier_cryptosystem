@@ -1,0 +1,33 @@
+:root{color-scheme:light dark;--bg:#f7f5fc;--ink:#1d1633;--soft:#5a5273;--line:#d3cbe8;--card:#fff;--main:#4b2f96;--on:#fff;--mark:#ffe08a;--err:#a4133c}
+@media (prefers-color-scheme:dark){:root{--bg:#14101f;--ink:#efebfa;--soft:#b3a9cf;--line:#3a3155;--card:#1d172d;--main:#c3adff;--on:#1a1230;--mark:#5b4700;--err:#ff9db3}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:1.05rem/1.6 Georgia,"Times New Roman",serif}
+.notice{margin:0;padding:.6rem 1rem;background:var(--mark);text-align:center;font-size:.95rem}
+header,main,footer{max-width:44rem;margin:0 auto;padding:0 1.1rem}
+.brand{margin:2rem 0 0;color:var(--soft);font-style:italic}
+h1{font-size:clamp(2rem,8vw,3.2rem);line-height:1.1;margin:.4rem 0 1rem}
+h2{font-size:1.6rem;margin:3rem 0 .6rem}
+h3{margin:0 0 .7rem;font-size:1.15rem}
+.lead{font-size:1.2rem}
+.step{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--main);padding:1.1rem;margin:1rem 0}
+.row{display:flex;flex-wrap:wrap;gap:.8rem;align-items:end}
+.row label{flex:1 1 11rem}
+label{display:block;font-size:.95rem}
+input,select,button{font:inherit;min-height:2.75rem;padding:.4rem .7rem;border-radius:3px}
+input,select{display:block;width:100%;margin-top:.25rem;border:1px solid var(--soft);background:var(--bg);color:var(--ink)}
+button{border:0;background:var(--main);color:var(--on);cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+dt{margin-top:.8rem;font-size:.9rem;color:var(--soft)}
+dd{margin:0;font:0.95rem/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+dd.big{font-size:2rem}
+summary{margin-top:.9rem;cursor:pointer}
+#message{min-height:1.6em;font-weight:bold}
+.error{color:var(--err)}
+.small{font-size:.92rem;color:var(--soft)}
+code{font:.9em ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+pre{overflow-x:auto;padding:1rem;background:var(--card);border:1px solid var(--line)}
+pre code{overflow-wrap:normal}
+li{margin:.4rem 0}
+a{color:var(--main)}
+footer{margin-top:3rem;padding-bottom:2.5rem;color:var(--soft)}

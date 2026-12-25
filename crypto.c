@@ -1,85 +1,98 @@
-#include<stdio.h>
-#include<stdlib.h>
-#include <math.h>
+/* Paillier with a tiny key (p = 17, q = 19), for learning only.
+ *
+ * The first version used pow(), which returns a double and loses digits, so its
+ * decryption never worked. This one takes the remainder after every step, so no
+ * number gets larger than n^4 and everything fits in 64 bits.
+ *
+ * Build: cc -Wall -Wextra crypto.c -o crypto     Run: ./crypto [message 0-322]
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
 
-long long int p=17,q=19;
+typedef unsigned long long u64;
 
-long long int gcd(long long int a,long long int b)
+static const u64 p = 17, q = 19;
+
+static u64 gcd(u64 a, u64 b)
 {
-    long long int result = (a<b)?a:b; // Finding minimum of a nd b
-    while (result > 0) 
-    {
-        if (a % result == 0 && b % result == 0) {
-            break;
-        }
-        result--;
+    while (b) {
+        u64 t = a % b;
+        a = b;
+        b = t;
+    }
+    return a;
+}
+
+static u64 lcm(u64 a, u64 b)
+{
+    return a / gcd(a, b) * b;
+}
+
+/* base^exp mod m, by repeated squaring */
+static u64 powmod(u64 base, u64 exp, u64 m)
+{
+    u64 result = 1;
+    base %= m;
+    while (exp) {
+        if (exp & 1)
+            result = result * base % m;
+        base = base * base % m;
+        exp >>= 1;
     }
     return result;
 }
 
-long long int lcm(long long int a, long long int b)
+/* Returns 0 if there is no inverse. */
+static u64 invmod(u64 a, u64 m)
 {
-    return (a / gcd(a, b)) * b;
-}
-long long int invmod(long long int A, long long int M)
-{
-    for (long long int X = 1; X < M; X++)
-        if (((A % M) * (X % M)) % M == 1)
-            return X;
-}
-
-long long int encrypt(long long int n, long long int g, long long int m)
-{
-    long long int r,k1,k2,cipher,mess;
-    
-
-    if (gcd(g,n*n)==1){
-	    printf("g is relatively prime to n*n");
-    }
-    else{
-	    printf("WARNING: g is NOT relatively prime to n*n. Will not work!!!");
-    }
-
-    r=rand() % n;
-    printf(" r=%lld ",r);
-
-    
-
-    k1 = (long long int)pow(g, m)%(n*n);
-    k2 = (long long int)pow(r, n)%(n*n);
-
-    cipher = (k1 * k2) % (n*n);
-
-
-    return cipher;
-}
-
-long long int decrypt(long long int cipher, long long int gLambda, long long int gMu,long long int g)
-{
-    long long int l,n;
-    n=p*q;
-    //l = (long long int)((((long long int)pow(cipher, gLambda)%(n*n))-1)/n);
-    l = 175;
-    printf("n=%lld \n",n);
-    printf("lambda=%lld \n",gLambda);
-    printf("mu=%lld \n",gMu);
-    printf("l=%lld \n",l);
-    long long int decipher=(l * gMu) % n;
-    return decipher;
-}
-
-long long int main()
-{
-    long long int m=22,n,g=112,gMu,l1;
-    n = p*q;
-    long long int gLambda = lcm(p-1,q-1);
-    //l1 = (long long int)((((long long int)pow(g, gLambda)%(n*n))-1)/n);
-    l1=52;
-    gMu = invmod(l1,n);
-    long long int cipher=encrypt(n,g,m);
-    printf("cipher=%lld\n",cipher);
-    long long int decipher=decrypt(cipher, gLambda, gMu,g);
-    printf("decipher=%lld\n",decipher);
+    for (u64 x = 1; x < m; x++)
+        if (a % m * x % m == 1)
+            return x;
     return 0;
-    
+}
+
+static u64 encrypt(u64 n, u64 g, u64 m)
+{
+    u64 r, nsq = n * n;
+    do
+        r = (u64)rand() % n; /* rand() is not secure: real code needs a secure source */
+    while (r == 0 || gcd(r, n) != 1);
+    printf("r=%llu\n", r);
+    return powmod(g, m, nsq) * powmod(r, n, nsq) % nsq;
+}
+
+static u64 decrypt(u64 n, u64 lambda, u64 mu, u64 cipher)
+{
+    u64 l = (powmod(cipher, lambda, n * n) - 1) / n;
+    return l * mu % n;
+}
+
+int main(int argc, char **argv)
+{
+    u64 n = p * q, g = 112, m = 22;
+
+    if (argc > 1) {
+        char *end;
+        long long value = strtoll(argv[1], &end, 10);
+        if (end == argv[1] || *end || value < 0 || (u64)value >= n) {
+            fprintf(stderr, "The message must be a whole number from 0 to %llu\n", n - 1);
+            return 1;
+        }
+        m = (u64)value;
+    }
+
+    srand((unsigned)time(NULL));
+    u64 lambda = lcm(p - 1, q - 1);
+    u64 mu = invmod((powmod(g, lambda, n * n) - 1) / n, n);
+    if (gcd(g, n) != 1 || mu == 0) {
+        fprintf(stderr, "g does not work with this n\n");
+        return 1;
+    }
+
+    printf("n=%llu g=%llu lambda=%llu mu=%llu\n", n, g, lambda, mu);
+    u64 cipher = encrypt(n, g, m);
+    u64 decipher = decrypt(n, lambda, mu, cipher);
+    printf("message=%llu\ncipher=%llu\ndecipher=%llu\n", m, cipher, decipher);
+    return decipher == m ? 0 : 1;
 }

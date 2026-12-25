@@ -1,101 +1,138 @@
+import java.math.BigInteger;
+import java.security.SecureRandom;
 
-import java.math.*;
-import java.util.*;
-
-
-
-public class Paillier 
+/**
+ * Paillier cryptosystem, for learning only.
+ *
+ * Adding under encryption:      D(E(m1) * E(m2) mod n^2) = (m1 + m2) mod n
+ * Multiplying by a known value: D(E(m1) ^ m2 mod n^2)    = (m1 * m2) mod n
+ */
+public class Paillier
 {
+    public static final int DEFAULT_KEY_BITS = 2048;
+    private static final int MIN_KEY_BITS = 16;
 
+    private final SecureRandom random = new SecureRandom();
+    private BigInteger p, q, n, nsq, lambda, g, mu;
 
-    private BigInteger p, q, n, nsq, lambda, g;
-    private int bitlength;
-    
-    public Paillier() 
+    public Paillier()
     {
-        keygeneration(512, 64);
+        this(DEFAULT_KEY_BITS);
     }
 
-    public void keygeneration(int bitlengthVal, int certainty) 
+    public Paillier(int keyBits)
     {
-        bitlength = bitlengthVal;
+        keygeneration(keyBits);
+    }
 
-        p = new BigInteger(bitlength / 2, certainty, new Random());
-        q = new BigInteger(bitlength / 2, certainty, new Random());
+    /** L(x) = (x - 1) / n */
+    private BigInteger l(BigInteger x)
+    {
+        return x.subtract(BigInteger.ONE).divide(n);
+    }
 
-        //p=new BigInteger ("17");
-        //q=new BigInteger ("19");
+    private void keygeneration(int keyBits)
+    {
+        if (keyBits < MIN_KEY_BITS || keyBits % 2 != 0)
+            throw new IllegalArgumentException("Key size must be an even number of bits, at least " + MIN_KEY_BITS);
 
-        System.out.println("p="+p);
-        System.out.println("q="+q);
+        BigInteger p1, q1;
+        do
+        {
+            p = BigInteger.probablePrime(keyBits / 2, random);
+            q = BigInteger.probablePrime(keyBits / 2, random);
+            n = p.multiply(q);
+            p1 = p.subtract(BigInteger.ONE);
+            q1 = q.subtract(BigInteger.ONE);
+        }
+        while (p.equals(q) || n.bitLength() != keyBits || !n.gcd(p1.multiply(q1)).equals(BigInteger.ONE));
 
-        n = p.multiply(q);
         nsq = n.multiply(n);
+        lambda = p1.multiply(q1).divide(p1.gcd(q1)); // lcm(p-1, q-1)
 
-        g = new BigInteger(bitlength, new Random());
-        lambda = p.subtract(BigInteger.ONE).multiply(q.subtract(BigInteger.ONE)).divide(p.subtract(BigInteger.ONE).gcd(q.subtract(BigInteger.ONE)));
-        // check if g is good
-        if (g.modPow(lambda, nsq).subtract(BigInteger.ONE).divide(n).gcd(n).intValue() != 1) 
+        // g is good when it is invertible mod n^2 and L(g^lambda mod n^2) is invertible mod n
+        while (true)
         {
-            System.out.println("g is not good. Choose g again.");
-            System.exit(1);
+            g = randomUnit(nsq);
+            BigInteger lg = l(g.modPow(lambda, nsq));
+            if (lg.gcd(n).equals(BigInteger.ONE))
+            {
+                mu = lg.modInverse(n);
+                return;
+            }
         }
-        else
+    }
+
+    /** Random value in [1, limit) that shares no factor with n. */
+    private BigInteger randomUnit(BigInteger limit)
+    {
+        BigInteger r;
+        do
         {
-            System.out.println("g is good\n");
+            r = new BigInteger(limit.bitLength(), random);
         }
+        while (r.signum() == 0 || r.compareTo(limit) >= 0 || !r.gcd(n).equals(BigInteger.ONE));
+        return r;
     }
 
-
-    public BigInteger encryption(BigInteger m) 
+    public BigInteger encryption(BigInteger m)
     {
-        BigInteger r = new BigInteger(bitlength, new Random());
-        System.out.println("\nr="+r+"\ng="+g);
-        //BigInteger r = new BigInteger(10, new Random());
-        BigInteger cipher=g.modPow(m, nsq).multiply(r.modPow(n, nsq)).mod(nsq);
-        return cipher;
-
+        if (m.signum() < 0 || m.compareTo(n) >= 0)
+            throw new IllegalArgumentException("Message must be between 0 and n - 1");
+        BigInteger r = randomUnit(n); // new for every message, so equal messages look different
+        return g.modPow(m, nsq).multiply(r.modPow(n, nsq)).mod(nsq);
     }
 
-    public BigInteger decryption(BigInteger c) 
+    public BigInteger decryption(BigInteger c)
     {
-        BigInteger mu = g.modPow(lambda, nsq).subtract(BigInteger.ONE).divide(n).modInverse(n);
-        System.out.println("\nlambda="+lambda+"\nmu="+mu);
-        BigInteger decipher=c.modPow(lambda, nsq).subtract(BigInteger.ONE).divide(n).multiply(mu).mod(n);
-        return decipher;
+        if (c.signum() <= 0 || c.compareTo(nsq) >= 0 || !c.gcd(n).equals(BigInteger.ONE))
+            throw new IllegalArgumentException("Not a valid cipher text for this key");
+        return l(c.modPow(lambda, nsq)).multiply(mu).mod(n);
     }
 
-    public static void main(String[] str) 
+    /** Cipher text of m1 + m2, made without decrypting. */
+    public BigInteger add(BigInteger c1, BigInteger c2)
     {
+        return c1.multiply(c2).mod(nsq);
+    }
 
-        Paillier en = new Paillier();
-        // meassages
+    /** Cipher text of m * k, made without decrypting. */
+    public BigInteger multiply(BigInteger c, BigInteger k)
+    {
+        return c.modPow(k, nsq);
+    }
+
+    public BigInteger getN()
+    {
+        return n;
+    }
+
+    /** Prints the private values too. Never do that outside a lesson. */
+    public void printKeys()
+    {
+        System.out.println("Public key:  n=" + n + "\n             g=" + g);
+        System.out.println("Private key: p=" + p + "\n             q=" + q);
+        System.out.println("             lambda=" + lambda + "\n             mu=" + mu);
+    }
+
+    public static void main(String[] args)
+    {
+        Paillier en = new Paillier(args.length > 0 ? Integer.parseInt(args[0]) : DEFAULT_KEY_BITS);
+        en.printKeys();
+
         BigInteger m1 = new BigInteger("76576");
         BigInteger m2 = new BigInteger("64656");
-
-        // encryption
         BigInteger cipher1 = en.encryption(m1);
         BigInteger cipher2 = en.encryption(m2);
 
-        //encrypted text
-        System.out.println("\ncipher text for meassage 1: "+cipher1);
-        System.out.println("\ncipher text for meassage 2: "+cipher2);
+        System.out.println("\ncipher text for message 1: " + cipher1);
+        System.out.println("\ncipher text for message 2: " + cipher2);
+        System.out.println("\ndecrypted message 1: " + en.decryption(cipher1));
+        System.out.println("decrypted message 2: " + en.decryption(cipher2));
 
-        //decrypted text
-        System.out.println("\ndecipher text for cipher 1: "+en.decryption(cipher1).toString());
-        System.out.println("\ndecipher text for cipher 2: "+en.decryption(cipher2).toString());
-
-        // D(E(m1)*E(m2) mod n^2) = (m1 + m2) mod n 
-        BigInteger product_em1em2 = cipher1.multiply(cipher2).mod(en.nsq);
-        BigInteger sum_m1m2 = m1.add(m2).mod(en.n);
-        System.out.println("original sum: " + sum_m1m2.toString());
-        System.out.println("decrypted sum: " + en.decryption(product_em1em2).toString());
-
-        // D(E(m1)^m2 mod n^2) = (m1*m2) mod n 
-        BigInteger expo_em1m2 = cipher1.modPow(m2, en.nsq);
-        BigInteger prod_m1m2 = m1.multiply(m2).mod(en.n);
-        System.out.println("original product: " + prod_m1m2.toString());
-        System.out.println("decrypted product: " + en.decryption(expo_em1m2).toString());
-
+        System.out.println("\noriginal sum:      " + m1.add(m2).mod(en.n));
+        System.out.println("decrypted sum:     " + en.decryption(en.add(cipher1, cipher2)));
+        System.out.println("original product:  " + m1.multiply(m2).mod(en.n));
+        System.out.println("decrypted product: " + en.decryption(en.multiply(cipher1, m2)));
     }
 }

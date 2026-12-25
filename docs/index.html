@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paillier cryptosystem: add numbers while they are encrypted</title>
+<meta name="description" content="A learning project. Make small keys, encrypt two numbers, add them while encrypted, and decrypt the total.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23402a7a'/%3E%3Cpath d='M16 8v16M8 16h16' stroke='%23ffd166' stroke-width='4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<p class="notice"><strong>For learning only.</strong> The keys on this page are far too small to protect anything real.</p>
+<header>
+  <p class="brand">Paillier cryptosystem</p>
+  <h1>Add two numbers without seeing them</h1>
+  <p class="lead">Paillier is a kind of encryption that lets someone add up locked numbers. They never learn the numbers or the total. Only the person with the private key can read the answer.</p>
+</header>
+<main>
+  <section aria-labelledby="try">
+    <h2 id="try">Try it</h2>
+    <p id="message" role="status">Making keys…</p>
+
+    <div class="step">
+      <h3>1. Make keys</h3>
+      <div class="row">
+        <label>Key size
+          <select id="bits">
+            <option value="64">64 bits (easy to read)</option>
+            <option value="128">128 bits</option>
+            <option value="256">256 bits</option>
+          </select>
+        </label>
+        <button id="keys" type="button">Make new keys</button>
+      </div>
+      <details>
+        <summary>Show the keys</summary>
+        <dl>
+          <dt>Public n: anyone can use it to encrypt</dt><dd id="n">—</dd>
+          <dt>Public g</dt><dd id="g">—</dd>
+          <dt>Private λ: normally kept secret</dt><dd id="lambda">—</dd>
+          <dt>Private μ: normally kept secret</dt><dd id="mu">—</dd>
+        </dl>
+      </details>
+    </div>
+
+    <form class="step" id="numbers" novalidate>
+      <h3>2. Encrypt two numbers</h3>
+      <div class="row">
+        <label>First number<input id="a" inputmode="numeric" value="1200" maxlength="12" autocomplete="off"></label>
+        <label>Second number<input id="b" inputmode="numeric" value="345" maxlength="12" autocomplete="off"></label>
+        <button id="encrypt" disabled>Encrypt</button>
+      </div>
+      <dl>
+        <dt>First number, encrypted</dt><dd id="c1">—</dd>
+        <dt>Second number, encrypted</dt><dd id="c2">—</dd>
+      </dl>
+    </form>
+
+    <div class="step">
+      <h3>3. Add them while encrypted</h3>
+      <button id="add" type="button" disabled>Add the encrypted numbers</button>
+      <dl><dt>Total, still encrypted</dt><dd id="csum">—</dd></dl>
+    </div>
+
+    <div class="step">
+      <h3>4. Decrypt the total</h3>
+      <button id="decrypt" type="button" disabled>Decrypt with the private key</button>
+      <dl><dt>Total</dt><dd id="result" class="big">—</dd></dl>
+      <p id="check"></p>
+    </div>
+    <p class="small">Everything runs in your browser. Nothing is sent anywhere.</p>
+  </section>
+
+  <section aria-labelledby="how">
+    <h2 id="how">How it works</h2>
+    <ul>
+      <li><strong>Keys.</strong> Pick two secret primes and multiply them to get <var>n</var>. The primes give the private key.</li>
+      <li><strong>Encrypt.</strong> <code>c = g^m × r^n mod n²</code>. The random <var>r</var> is new each time, so equal numbers do not look equal.</li>
+      <li><strong>Add.</strong> Multiplying two ciphertexts adds the numbers inside: <code>c1 × c2 mod n²</code>.</li>
+      <li><strong>Multiply by a known number.</strong> Raising a ciphertext to the power <var>k</var> multiplies the number inside by <var>k</var>. Two <em>encrypted</em> numbers cannot be multiplied together.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="code">
+    <h2 id="code">What is in the project</h2>
+    <ul>
+      <li><code>Paillier.java</code>: keys, encryption, adding and multiplying. 2048-bit keys by default.</li>
+      <li><code>PaillierBasic.java</code>: encrypts one number you type in.</li>
+      <li><code>new.py</code>: adds and subtracts two encrypted numbers in Python.</li>
+      <li><code>image_encry.py</code>: encrypts every pixel of a picture and gets it back.</li>
+      <li><code>crypto.c</code>: the same maths in C with a tiny key.</li>
+    </ul>
+    <pre tabindex="0"><code>git clone https://github.com/CoderSahel/Paillier_cryptosystem.git
+cd Paillier_cryptosystem
+java Paillier.java</code></pre>
+  </section>
+
+  <section aria-labelledby="limits">
+    <h2 id="limits">Limits</h2>
+    <ul>
+      <li>No expert has reviewed this code. Use a trusted library for real data.</li>
+      <li>Totals wrap around when they reach <var>n</var>.</li>
+      <li>Anyone can change an encrypted number, because Paillier has no tamper check.</li>
+    </ul>
+  </section>
+</main>
+<footer>By Sahel Bej. <a href="https://github.com/CoderSahel/Paillier_cryptosystem">See the code on GitHub</a></footer>
+<script src="paillier.js?v=1"></script>
+<script src="demo.js?v=1"></script>
+</body>
+</html>

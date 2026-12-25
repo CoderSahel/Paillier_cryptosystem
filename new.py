@@ -1,80 +1,96 @@
-import libnum
-import sys
+"""Paillier in Python: encrypt two numbers, then add and subtract them while encrypted.
+
+Usage: python new.py [a] [b] [prime_bits]
+Learning only. Based on https://asecuritysite.com/encryption/homdiff
+"""
+import argparse
+import secrets
+from math import gcd, lcm
+
 from Crypto.Util.number import getPrime
-from Crypto.Random import get_random_bytes
-from random import randint
-import libnum
-
-def gcd(a,b):
-    """Compute the greatest common divisor of a and b"""
-    while b > 0:
-        a, b = b, a % b
-    return a
-    
-def lcm(a, b):
-    """Compute the lowest common multiple of a and b"""
-    return a * b // gcd(a, b)
-
-def genparams():
-    p = getPrime(512, randfunc=get_random_bytes)
-    q = getPrime(512, randfunc=get_random_bytes)
-    n = p*q
-    g=n
-    while (gcd(g,n*n)!=1):
-      g = randint(2000,3000)
-
-    gLambda = lcm(p-1,q-1)
-    l = (pow(g, gLambda, n*n)-1)//n
-    gMu = libnum.invmod(l, n)
-    return gLambda, n, g, gMu,primebits
-
-def encrypt(k):
-  return pow(g, k, n*n)
-
-def decrypt(cipher):
-  l = (pow(cipher, gLambda, n*n)-1) // n
-  mess= (l * gMu) % n
-  return mess
-
-def add(cipher,cipher2):
-  return (cipher* cipher2) % (n*n)
-
-def sub(cipher,cipher2):
-  v1=(cipher* (libnum.invmod(cipher2,n*n)) % (n*n))
-  v2=(cipher2* (libnum.invmod(cipher,n*n)) % (n*n))
-  return v1,v2
-
-def L(x,n):
-	return ((x-1)//n)
-
-primebits=60
-a=9
-b=3
-
-if (len(sys.argv)>1):
-  a=int(sys.argv[1])
-if (len(sys.argv)>2):
-  b=int(sys.argv[2])
-if (len(sys.argv)>3):
-  primebits=int(sys.argv[3])
-
-######## Encrypting
-gLambda, n, g, gMu, primesize = genparams()
 
 
+def make_key(p, q, g=None):
+    """Return (public, private) as ((n, g), (lambda, mu)) for two different primes."""
+    n = p * q
+    if p == q or gcd(n, (p - 1) * (q - 1)) != 1:
+        raise ValueError("p and q do not work together")
+    lam = lcm(p - 1, q - 1)
+    while True:
+        candidate = g if g is not None else 2 + secrets.randbelow(n * n - 2)
+        if gcd(candidate, n) == 1:
+            l = (pow(candidate, lam, n * n) - 1) // n
+            if gcd(l, n) == 1:
+                return (n, candidate), (lam, pow(l, -1, n))
+        if g is not None:
+            raise ValueError("g does not work with this n")
 
-enc_a = encrypt(a)
-enc_b = encrypt(b)
 
-print (f"Public key: g={g}, n={n}\n")
-print (f"Private key: lambda={gLambda}\nMu={gMu}\n")
-print (f"\nEncrypted a={enc_a}")
-print (f"Encrypted b={enc_b}")
+def genparams(primebits=1024):
+    while True:
+        p, q = getPrime(primebits), getPrime(primebits)
+        if p != q and gcd(p * q, (p - 1) * (q - 1)) == 1:
+            return make_key(p, q)
 
-cipher2_1,cipher2_2 = sub(enc_a,enc_b)
-mess1= decrypt(cipher2_1)
-mess2= decrypt(cipher2_2)
-res=mess1
-if (mess1>n/8): res=mess2
 
-print(f"\nVal1={a},Val2={b}. Diff: {res}")
+def random_unit(n):
+    while True:
+        r = secrets.randbelow(n)
+        if r and gcd(r, n) == 1:
+            return r
+
+
+def encrypt(public, m):
+    n, g = public
+    if not 0 <= m < n:
+        raise ValueError("message must be between 0 and n - 1")
+    # r is new every time, so equal messages give different ciphertexts
+    return pow(g, m, n * n) * pow(random_unit(n), n, n * n) % (n * n)
+
+
+def decrypt(public, private, cipher):
+    n, _ = public
+    lam, mu = private
+    return (pow(cipher, lam, n * n) - 1) // n * mu % n
+
+
+def add(public, c1, c2):
+    n, _ = public
+    return c1 * c2 % (n * n)
+
+
+def sub(public, c1, c2):
+    n, _ = public
+    return c1 * pow(c2, -1, n * n) % (n * n)
+
+
+def signed(public, m):
+    """Values above n/2 stand for negative numbers."""
+    n, _ = public
+    return m - n if m > n // 2 else m
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Add and subtract two encrypted numbers.")
+    parser.add_argument("a", type=int, nargs="?", default=9)
+    parser.add_argument("b", type=int, nargs="?", default=3)
+    parser.add_argument("prime_bits", type=int, nargs="?", default=1024,
+                        help="size of each prime, at least 16 (default 1024)")
+    args = parser.parse_args()
+    if args.prime_bits < 16:
+        parser.error("prime_bits must be at least 16")
+
+    public, private = genparams(args.prime_bits)
+    if not (0 <= args.a < public[0] // 4 and 0 <= args.b < public[0] // 4):
+        parser.error("a and b must be 0 or more, and small compared with the key")
+    enc_a, enc_b = encrypt(public, args.a), encrypt(public, args.b)
+    print(f"Public key: g={public[1]}, n={public[0]}\n")
+    print(f"Private key (shown for learning): lambda={private[0]}\nMu={private[1]}\n")
+    print(f"Encrypted a={enc_a}\nEncrypted b={enc_b}\n")
+    total = decrypt(public, private, add(public, enc_a, enc_b))
+    diff = signed(public, decrypt(public, private, sub(public, enc_a, enc_b)))
+    print(f"Val1={args.a}, Val2={args.b}. Sum: {total}. Diff: {diff}")
+
+
+if __name__ == "__main__":
+    main()

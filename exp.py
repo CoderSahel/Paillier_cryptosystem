@@ -1,19 +1,17 @@
-from PIL import Image
-from numpy import asarray
-from random import randint
-import libnum
-import sys
-import pprint
+"""Why encrypted values cannot be stored back into a normal image. Usage: python exp.py
 
-img = Image.open('2.jpg')
-a = asarray(img)
-b = asarray(img)
-c = asarray(img)
+A normal image holds 0 to 255 per colour. Ciphertexts here go up to 104,328.
+"""
+import numpy as np
 
-col1 = len(a)
-col2 = len(a[0])
-row = len(a[0][0])
 
-a[col1-1][col2-1][row-1]=-255
+def main():
+    ciphertexts = np.array([255, 256, 104328], dtype=np.uint32)
+    as_pixels = ciphertexts.astype(np.uint8)
+    print("ciphertexts:         ", ciphertexts)
+    print("stored as 8-bit:     ", as_pixels, "<- the values are lost")
+    print("stored as 32-bit:    ", ciphertexts.astype(np.uint32))
 
-print(a)
+
+if __name__ == "__main__":
+    main()
